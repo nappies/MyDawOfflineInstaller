@@ -1,0 +1,29 @@
+[package]
+name = "mydaw-offline-installer"
+version = "1.0.0"
+edition = "2021"
+description = "Cross-platform offline installer for MyDaw REAPER extension & configuration"
+
+[[bin]]
+name = "mydaw-offline-installer"
+path = "src/main.rs"
+
+[dependencies]
+tao = "0.32"
+wry = "0.50"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

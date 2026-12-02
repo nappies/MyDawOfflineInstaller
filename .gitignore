@@ -1,0 +1,10 @@
+/target
+*.exe
+*.dylib
+*.zip
+*.dmg
+*.app
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

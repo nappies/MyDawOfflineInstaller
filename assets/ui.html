@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MyDaw Offline Installer</title>
+<style>
+  :root {
+    --base-100: #2A303C;
+    --base-200: #242933;
+    --base-200-hover: #2C3240;
+    --base-300: #20252E;
+    --base-content: #B2CCD6;
+    --base-muted: #7F95A3;
+    --heading: #E2EDF2;
+    --primary: #9FE88D;
+    --primary-hover: #8DE079;
+    --primary-content: #142214;
+    --warning: #F4C152;
+    --error: #F87272;
+    --neutral: #1F242D;
+    --border-subtle: rgba(178, 204, 214, 0.12);
+    --border-selected: rgba(159, 232, 141, 0.36);
+    --radius-card: 14px;
+    --radius-btn: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--base-100);
+    color: var(--base-content);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    min-height: 0;
+  }
+
+  /* Header & Stepper (ReaBoot / DaisyUI steps style) */
+  .header {
+    flex: none;
+    position: relative;
+    padding: 16px 28px 10px 28px;
+  }
+
+  .lang-switch {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    display: inline-flex;
+    background: var(--base-300);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    overflow: hidden;
+    z-index: 10;
+  }
+  .lang-switch button {
+    border: none;
+    background: transparent;
+    color: var(--base-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .lang-switch button.active {
+    background: var(--base-200-hover);
+    color: var(--primary);
+  }
+
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    list-style: none;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  .step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    cursor: default;
+  }
+
+  .step.clickable {
+    cursor: pointer;
+  }
+
+  .step::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    left: -50%;
+    width: 100%;
+    height: 4px;
+    background: var(--base-300);
+    z-index: 0;
+    transition: background 0.2s ease;
+  }
+
+  .step:first-child::before {
+    display: none;
+  }
+
+  .step.active::before,
+  .step.done::before {
+    background: var(--primary);
+  }
+
+  .step-circle {
+    position: relative;
+    z-index: 1;
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    background: var(--base-300);
+    color: var(--base-content);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  }
+
+  .step.active .step-circle,
+  .step.done .step-circle {
+    background: var(--primary);
+    color: var(--primary-content);
+  }
+
+  .step.clickable:hover .step-circle {
+    transform: scale(1.06);
+  }
+
+  .step-label {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--base-muted);
+    transition: color 0.2s ease;
+  }
+
+  .step.active .step-label {
+    color: var(--heading);
+    font-weight: 600;
+  }
+
+  .step.done .step-label {
+    color: var(--base-content);
+  }
+
+  /* Main content container */
+  .main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 28px 0 28px;
+  }
+
+  .page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+  }
+
+  .page.visible {
+    display: flex;
+  }
+
+  /* Buttons (DaisyUI dim style) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-btn);
+    padding: 0 20px;
+    height: 40px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+    white-space: nowrap;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-content);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+
+  .btn-warning {
+    background: var(--warning);
+    color: #241C08;
+  }
+
+  .btn-warning:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .btn-secondary {
+    background: var(--base-200);
+    color: var(--heading);
+    border-color: var(--border-subtle);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--base-200-hover);
+    border-color: rgba(178, 204, 214, 0.24);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--base-content);
+    border-color: transparent;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--heading);
+  }
+
+  .btn-xs {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+  }
+
+  .btn-sm {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    border-radius: 7px;
+  }
+
+  /* ButtonRow */
+  .button-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 14px 0;
+    gap: 16px;
+  }
+
+  .button-row.centered {
+    justify-content: center;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--neutral);
+    color: var(--base-content);
+    border: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+
+  .badge-primary {
+    color: var(--primary);
+    border-color: rgba(159, 232, 141, 0.35);
+    background: rgba(159, 232, 141, 0.09);
+  }
+
+  .badge-warning {
+    color: var(--warning);
+    border-color: rgba(244, 193, 82, 0.35);
+    background: rgba(244, 193, 82, 0.1);
+  }
+
+  .badge-info {
+    color: #7DD3FC;
+    border-color: rgba(125, 211, 252, 0.3);
+    background: rgba(125, 211, 252, 0.08);
+  }
+
+  .badge-error {
+    color: var(--error);
+    border-color: rgba(248, 114, 114, 0.35);
+    background: rgba(248, 114, 114, 0.1);
+  }
+
+  /* ---------------- Screen 1: Welcome ---------------- */
+  .welcome-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    max-width: 560px;
+    margin: 0 auto;
+    padding-bottom: 18px;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .brand-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #242933 0%, #1F242D 100%);
+    border: 1px solid rgba(159, 232, 141, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+
+  .welcome-title {
+    font-size: 40px;
+    font-weight: 800;
+    color: var(--heading);
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+
+  .version-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .welcome-subtitle {
+    font-size: 15px;
+    color: var(--base-content);
+    font-style: italic;
+    max-width: 480px;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: var(--border-subtle);
+    margin: 22px 0;
+  }
+
+  .status-box {
+    width: 100%;
+    background: var(--base-200);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    text-align: left;
+    margin-bottom: 24px;
+  }
+
+  .status-box svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--primary);
+  }
+
+  .status-box p {
+    font-size: 13px;
+    color: var(--base-content);
+    line-height: 1.5;
+  }
+
+  .payload-alert {
+    width: 100%;
+    background: rgba(244, 193, 82, 0.1);
+    border: 1px solid rgba(244, 193, 82, 0.35);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    font-size: 12.5px;
+    color: var(--warning);
+  }
+
+  /* ---------------- Screen 2: REAPER Choice ---------------- */
+  .page-heading {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--heading);
+    margin: 4px 0 12px 0;
+  }
+
+  .choices-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .choice-card {
+    position: relative;
+    width: 78%;
+    max-width: 600px;
+    background: var(--base-200);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    padding: 15px 18px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .choice-card:hover {
+    background: var(--base-200-hover);
+  }
+
+  .choice-card.selected {
+    border-color: var(--border-selected);
+    box-shadow: 0 0 0 1px rgba(159, 232, 141, 0.15), 0 8px 22px rgba(0, 0, 0, 0.22);
+  }
+
+  .choice-corner-badge {
+    position: absolute;
+    top: -10px;
+    right: 14px;
+    background: var(--neutral);
+    color: var(--primary);
+    border: 1px solid rgba(159, 232, 141, 0.35);
+    border-radius: 9999px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .choice-body {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Amber Radio (DaisyUI radio-warning) */
+  .radio-wrap {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .radio-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    border: 2px solid rgba(244, 193, 82, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s ease;
+  }
+
+  .choice-card.selected .radio-dot {
+    border-color: var(--warning);
+  }
+
+  .radio-dot::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--warning);
+    transform: scale(0);
+    transition: transform 0.15s ease;
+  }
+
+  .choice-card.selected .radio-dot::after {
+    transform: scale(1);
+  }
+
+  .choice-content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .choice-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .choice-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--heading);
+  }
+
+  .choice-desc {
+    font-size: 12.5px;
+    color: var(--base-muted);
+    margin-bottom: 6px;
+  }
+
+  .path-line {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--base-content);
+    background: var(--base-300);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 4px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .choice-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .choice-icon {
+    flex: none;
+    color: var(--base-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 4px;
+  }
+
+  .choice-card.selected .choice-icon {
+    color: var(--heading);
+  }
+
+  .macos-hint {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: #93C5FD;
+  }
+
+  .backup-banner {
+    width: 78%;
+    max-width: 600px;
+    margin: 2px auto 0 auto;
+    background: rgba(244, 193, 82, 0.09);
+    border: 1px solid rgba(244, 193, 82, 0.28);
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12px;
+    color: var(--warning);
+  }
+
+  .backup-banner svg {
+    flex: none;
+  }
+
+  .backup-banner code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: rgba(0, 0, 0, 0.22);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #FDE68A;
+  }
+
+  .error-banner {
+    width: 78%;
+    max-width: 600px;
+    margin: 2px auto 0 auto;
+    background: rgba(248, 114, 114, 0.1);
+    border: 1px solid rgba(248, 114, 114, 0.36);
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12px;
+    color: var(--error);
+  }
+
+  .error-banner svg {
+    flex: none;
+  }
+
+  .choice-card.invalid {
+    border-color: rgba(248, 114, 114, 0.45);
+  }
+
+  .quick-picks {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .quick-pick-chip {
+    border: 1px solid var(--border-subtle);
+    background: var(--base-300);
+    color: var(--base-content);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 2px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .quick-pick-chip:hover {
+    border-color: var(--border-selected);
+    color: var(--heading);
+  }
+
+  /* ---------------- Screen 3: Install (PhasePanel) ---------------- */
+  .install-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .phase-list {
+    flex: 0 0 43%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .phase-panel {
+    flex: 1 1 0;
+    background: var(--base-300);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 8px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .phase-panel[data-status="todo"] {
+    color: var(--base-muted);
+  }
+
+  .phase-panel[data-status="in_progress"] {
+    color: var(--warning);
+    border-color: rgba(244, 193, 82, 0.4);
+  }
+
+  .phase-panel[data-status="done"] {
+    color: var(--primary);
+    border-color: rgba(159, 232, 141, 0.28);
+  }
+
+  .phase-panel[data-status="skipped"] {
+    color: #6B7C8A;
+    opacity: 0.72;
+  }
+
+  .phase-panel[data-status="error"] {
+    color: var(--error);
+    border-color: rgba(248, 114, 114, 0.45);
+  }
+
+  .phase-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .phase-title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .phase-detail {
+    font-size: 11px;
+    opacity: 0.78;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .phase-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2.5px solid rgba(244, 193, 82, 0.25);
+    border-top-color: var(--warning);
+    border-radius: 9999px;
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .install-detail-card {
+    flex: 1 1 57%;
+    min-width: 0;
+    background: var(--base-300);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .preview-section h4 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--base-muted);
+    margin-bottom: 8px;
+  }
+
+  .kv-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .kv-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .kv-key {
+    color: var(--base-muted);
+    flex: none;
+    min-width: 82px;
+  }
+
+  .kv-val {
+    color: var(--heading);
+    font-weight: 500;
+    word-break: break-all;
+  }
+
+  .kv-val.mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--base-content);
+  }
+
+  .file-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .file-item {
+    background: var(--base-200);
+    border: 1px solid var(--border-subtle);
+    border-radius: 7px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--base-content);
+  }
+
+  .file-size {
+    color: var(--base-muted);
+    font-size: 11px;
+    flex: none;
+  }
+
+  .progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  .progress-pct {
+    font-family: var(--font-mono);
+    color: var(--primary);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background: var(--base-200);
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--primary);
+    border-radius: 9999px;
+    transition: width 0.22s ease;
+  }
+
+  .alert-box {
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .alert-box.warning {
+    background: rgba(244, 193, 82, 0.1);
+    border: 1px solid rgba(244, 193, 82, 0.35);
+    color: var(--warning);
+  }
+
+  .alert-box.error {
+    background: rgba(248, 114, 114, 0.1);
+    border: 1px solid rgba(248, 114, 114, 0.38);
+    color: var(--error);
+  }
+
+  .alert-title {
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .alert-msg {
+    font-size: 12.5px;
+    color: var(--base-content);
+    line-height: 1.45;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* ---------------- Screen 4: Done ---------------- */
+  .done-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    max-width: 540px;
+    margin: 0 auto;
+    gap: 14px;
+  }
+
+  .done-check {
+    color: var(--primary);
+    filter: drop-shadow(0 6px 18px rgba(159, 232, 141, 0.2));
+  }
+
+  .done-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--heading);
+    letter-spacing: -0.015em;
+  }
+
+  .done-summary {
+    width: 100%;
+    background: var(--base-200);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .done-note {
+    font-size: 12.5px;
+    color: var(--base-muted);
+    line-height: 1.5;
+  }
+
+  .done-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  /* ReaBoot-style compact footer bar */
+  .footer {
+    flex: none;
+    background: var(--base-300);
+    border-top: 1px solid var(--border-subtle);
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--base-content);
+  }
+
+  .footer.hidden {
+    display: none;
+  }
+
+  .footer-label {
+    font-weight: 700;
+    color: var(--base-muted);
+    flex: none;
+  }
+
+  .footer-spacer {
+    flex: 1;
+  }
+
+  .footer-path {
+    font-family: var(--font-mono);
+    color: var(--heading);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 460px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 44px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    background: var(--neutral);
+    border: 1px solid rgba(248, 114, 114, 0.45);
+    color: var(--error);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 100;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header & Stepper -->
+  <header class="header">
+    <div class="lang-switch" title="Language">
+      <button id="lang-en" class="active" onclick="setLang('en')">EN</button>
+      <button id="lang-ru" onclick="setLang('ru')">RU</button>
+    </div>
+    <ol class="stepper" id="stepper">
+      <li class="step active" data-step="0" onclick="tryGoStep(0)">
+        <div class="step-circle">1</div>
+        <div class="step-label" data-i18n="stepWelcome">Welcome</div>
+      </li>
+      <li class="step" data-step="1" onclick="tryGoStep(1)">
+        <div class="step-circle">2</div>
+        <div class="step-label" data-i18n="stepReaper">REAPER</div>
+      </li>
+      <li class="step" data-step="2" onclick="tryGoStep(2)">
+        <div class="step-circle">3</div>
+        <div class="step-label" data-i18n="stepInstall">Install</div>
+      </li>
+      <li class="step" data-step="3" onclick="tryGoStep(3)">
+        <div class="step-circle">4</div>
+        <div class="step-label" data-i18n="stepDone">Done</div>
+      </li>
+    </ol>
+  </header>
+
+  <main class="main">
+    <!-- SCREEN 1: WELCOME -->
+    <section class="page visible" id="page-0">
+      <div class="welcome-wrap">
+        <div class="brand-row">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h3l2.5-7 3.5 14 2.5-9 2 4h4.5"/>
+            </svg>
+          </div>
+          <h1 class="welcome-title">MyDaw</h1>
+        </div>
+        <div class="version-row">
+          <span class="badge badge-primary" id="welcome-version-badge">Offline</span>
+          <span class="badge" id="welcome-platform-badge">...</span>
+        </div>
+        <p class="welcome-subtitle" data-i18n="subtitle">
+          Ableton-inspired workflow extension &amp; configuration for REAPER
+        </p>
+
+        <div class="divider"></div>
+
+        <div id="welcome-payload-alert" class="payload-alert" style="display:none;">
+          <span id="welcome-payload-alert-text"></span>
+          <button class="btn btn-secondary btn-xs" onclick="pickPayloadZip()" data-i18n="selectPayloadBtn">Select payload .zip...</button>
+        </div>
+
+        <div class="status-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <p data-i18n="welcomeStatus">
+            100% offline installation — no internet connection required. When you start REAPER, MyDaw automatically applies themes, fonts, keymaps, and backs up your existing configuration.
+          </p>
+        </div>
+
+        <button class="btn btn-primary" style="min-width: 170px; height: 44px; font-size: 15px;" id="btn-lets-go" onclick="goStep(1)" data-i18n="letsGo">
+          Let's go!
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: REAPER TARGET SELECTION -->
+    <section class="page" id="page-1">
+      <div class="page-heading" data-i18n="pickHeading">
+        Which type of REAPER installation would you like to set up?
+      </div>
+
+      <div class="choices-wrap">
+        <!-- Card 1: Portable REAPER -->
+        <div class="choice-card selected" id="card-portable" onclick="selectMode('portable')">
+          <span class="choice-corner-badge" data-i18n="recommended">Recommended</span>
+          <div class="choice-body">
+            <div class="radio-wrap"><div class="radio-dot"></div></div>
+            <div class="choice-content">
+              <div class="choice-title-row">
+                <span class="choice-title" data-i18n="portableTitle">Portable REAPER installation</span>
+                <span class="badge badge-info" id="portable-status-badge">...</span>
+              </div>
+              <div class="choice-desc" data-i18n="portableDesc">
+                Self-contained folder isolated from your main REAPER setup.
+              </div>
+              <div class="path-line" id="portable-path-text">...</div>
+
+              <div class="quick-picks" id="portable-quick-picks" style="display:none;"></div>
+
+              <div class="choice-actions" onclick="event.stopPropagation()">
+                <button class="btn btn-secondary btn-xs" onclick="pickPortableFolder()" data-i18n="browse">Browse...</button>
+                <button class="btn btn-primary btn-xs" id="btn-use-suggested-sub" style="display:none;" onclick="useSuggestedSubfolder()"></button>
+                <button class="btn btn-secondary btn-xs" id="btn-pick-reaper-exe" style="display:none;" onclick="pickReaperInstaller()" data-i18n="pickReaperExe">
+                  Select reaper*_x64-install.exe...
+                </button>
+                <span class="badge badge-primary" id="reaper-exe-chip" style="display:none;">
+                  <span id="reaper-exe-name"></span>
+                  <span style="cursor:pointer; margin-left:4px; opacity:0.8;" onclick="clearReaperInstaller()" title="Clear">✕</span>
+                </span>
+              </div>
+              <div class="macos-hint" id="macos-portable-hint" style="display:none;" data-i18n="macosPortableHint">
+                Tip: Copy REAPER.app into this folder (an empty reaper.ini will be created for Portable mode).
+              </div>
+            </div>
+            <div class="choice-icon" aria-hidden="true">
+              <!-- Suitcase icon -->
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Main REAPER -->
+        <div class="choice-card" id="card-main" onclick="selectMode('main')">
+          <div class="choice-body">
+            <div class="radio-wrap"><div class="radio-dot"></div></div>
+            <div class="choice-content">
+              <div class="choice-title-row">
+                <span class="choice-title" data-i18n="mainTitle">Main REAPER installation</span>
+                <span class="badge" id="main-status-badge">...</span>
+              </div>
+              <div class="choice-desc" id="main-desc" data-i18n="mainDesc">
+                Installs directly into your system REAPER resource directory.
+              </div>
+              <div class="path-line" id="main-path-text">...</div>
+            </div>
+            <div class="choice-icon" aria-hidden="true">
+              <!-- House icon -->
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5 12 3l9 7.5"/>
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+                <path d="M9 21v-6h6v6"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Existing config backup warning -->
+        <div class="backup-banner" id="backup-banner" style="display:none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span id="backup-banner-text"></span>
+        </div>
+
+        <!-- Clean folder validation error banner -->
+        <div class="error-banner" id="portable-error-banner" style="display:none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="15" y1="9" x2="9" y2="15"/>
+            <line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          <span id="portable-error-text"></span>
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="btn btn-ghost" onclick="goStep(0)" data-i18n="back">Back</button>
+        <button class="btn btn-primary" id="btn-to-install" onclick="goStep(2)" data-i18n="continueBtn">Continue</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: INSTALL (PhasePanel) -->
+    <section class="page" id="page-2">
+      <div class="page-heading" id="install-heading" data-i18n="installHeadingReady">
+        Review your installation summary and click Install
+      </div>
+
+      <div class="install-grid">
+        <!-- Left: Live PhasePanel list -->
+        <div class="phase-list" id="phase-list">
+          <div class="phase-panel" data-phase="payload" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">1. <span data-i18n="phasePayload">Verify offline payload</span></div>
+              <div class="phase-detail" id="detail-payload"></div>
+            </div>
+            <div class="phase-icon" id="icon-payload"></div>
+          </div>
+          <div class="phase-panel" data-phase="reaper_check" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">2. <span data-i18n="phaseReaperCheck">Check REAPER is closed</span></div>
+              <div class="phase-detail" id="detail-reaper_check"></div>
+            </div>
+            <div class="phase-icon" id="icon-reaper_check"></div>
+          </div>
+          <div class="phase-panel" data-phase="portable_reaper" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">3. <span data-i18n="phasePortableReaper">Install Portable REAPER</span></div>
+              <div class="phase-detail" id="detail-portable_reaper"></div>
+            </div>
+            <div class="phase-icon" id="icon-portable_reaper"></div>
+          </div>
+          <div class="phase-panel" data-phase="plugin" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">4. <span data-i18n="phasePlugin">Install MyDaw extension</span></div>
+              <div class="phase-detail" id="detail-plugin"></div>
+            </div>
+            <div class="phase-icon" id="icon-plugin"></div>
+          </div>
+          <div class="phase-panel" data-phase="config" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">5. <span data-i18n="phaseConfig">Install config archive</span></div>
+              <div class="phase-detail" id="detail-config"></div>
+            </div>
+            <div class="phase-icon" id="icon-config"></div>
+          </div>
+          <div class="phase-panel" data-phase="finalize" data-status="todo">
+            <div class="phase-text">
+              <div class="phase-title">6. <span data-i18n="phaseFinalize">Finalize setup</span></div>
+              <div class="phase-detail" id="detail-finalize"></div>
+            </div>
+            <div class="phase-icon" id="icon-finalize"></div>
+          </div>
+        </div>
+
+        <!-- Right: Preview / Live Progress / Warning / Error -->
+        <div class="install-detail-card">
+          <!-- Preview State -->
+          <div id="install-preview-pane">
+            <div class="preview-section" style="margin-bottom: 14px;">
+              <h4 data-i18n="summaryDestination">Destination</h4>
+              <ul class="kv-list">
+                <li>
+                  <span class="kv-key" data-i18n="labelMode">Type:</span>
+                  <span class="kv-val" id="prev-mode"></span>
+                </li>
+                <li>
+                  <span class="kv-key" data-i18n="labelFolder">Folder:</span>
+                  <span class="kv-val mono" id="prev-dir"></span>
+                </li>
+                <li>
+                  <span class="kv-key" data-i18n="labelPackage">Package:</span>
+                  <span class="kv-val" id="prev-pkg"></span>
+                </li>
+              </ul>
+            </div>
+            <div class="preview-section">
+              <h4 data-i18n="summaryFiles">Files to install</h4>
+              <ul class="file-list" id="prev-files"></ul>
+            </div>
+          </div>
+
+          <!-- Progress State -->
+          <div id="install-progress-pane" class="progress-wrap" style="display:none;">
+            <div class="progress-header">
+              <span id="progress-message">Installing...</span>
+              <span class="progress-pct" id="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- REAPER Running Warning State -->
+          <div id="install-running-pane" class="alert-box warning" style="display:none;">
+            <div class="alert-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span data-i18n="reaperRunningTitle">REAPER is currently running</span>
+            </div>
+            <div class="alert-msg" id="reaper-running-msg"></div>
+            <div>
+              <button class="btn btn-warning btn-sm" onclick="startInstall()" data-i18n="retry">Retry</button>
+            </div>
+          </div>
+
+          <!-- Error State -->
+          <div id="install-error-pane" class="alert-box error" style="display:none;">
+            <div class="alert-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="15" y1="9" x2="9" y2="15"/>
+                <line x1="9" y1="9" x2="15" y2="15"/>
+              </svg>
+              <span data-i18n="installFailedTitle">Installation failed</span>
+            </div>
+            <div class="alert-msg" id="install-error-msg"></div>
+            <div>
+              <button class="btn btn-warning btn-sm" onclick="startInstall()" data-i18n="retry">Retry</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="btn btn-ghost" id="btn-install-back" onclick="goStep(1)" data-i18n="back">Back</button>
+        <button class="btn btn-primary" id="btn-start-install" onclick="startInstall()" data-i18n="installBtn">Install</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: DONE -->
+    <section class="page" id="page-3">
+      <div class="done-wrap">
+        <div class="done-check" aria-hidden="true">
+          <svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="m8.5 12.5 2.5 2.5 4.8-5.5"/>
+          </svg>
+        </div>
+        <h2 class="done-title" data-i18n="doneTitle">MyDaw is ready!</h2>
+
+        <div class="done-summary">
+          <ul class="kv-list">
+            <li>
+              <span class="kv-key" data-i18n="labelVersion">Version:</span>
+              <span class="kv-val" id="done-version"></span>
+            </li>
+            <li>
+              <span class="kv-key" data-i18n="labelFolder">Folder:</span>
+              <span class="kv-val mono" id="done-dir"></span>
+            </li>
+          </ul>
+          <div class="divider" style="margin: 6px 0;"></div>
+          <p class="done-note" id="done-note" data-i18n="doneNote">
+            Click Start REAPER to launch your installation. On first launch, MyDaw will automatically apply themes &amp; configuration, install user fonts, and restart REAPER.
+          </p>
+        </div>
+
+        <div class="done-actions">
+          <button class="btn btn-primary" id="btn-start-reaper" onclick="startReaper()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+              <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+              <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+              <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+            </svg>
+            <span data-i18n="startReaper">Start REAPER</span>
+          </button>
+          <button class="btn btn-secondary" onclick="openInstallFolder()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span data-i18n="openFolder">Open Folder</span>
+          </button>
+          <button class="btn btn-ghost" onclick="closeApp()" data-i18n="closeBtn">Close</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ReaBoot-style compact bottom status bar -->
+  <footer class="footer hidden" id="footer-bar">
+    <span class="footer-label" data-i18n="footerLabel">REAPER resource path:</span>
+    <span class="footer-spacer"></span>
+    <span id="footer-mode-icon"></span>
+    <span class="footer-path" id="footer-path"></span>
+    <span class="badge badge-info" id="footer-new-badge" style="display:none;">new</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const I18N = {
+  en: {
+    stepWelcome: "Welcome",
+    stepReaper: "REAPER",
+    stepInstall: "Install",
+    stepDone: "Done",
+    subtitle: "Ableton-inspired workflow extension & configuration for REAPER",
+    welcomeStatus: "100% offline installation — no internet connection required. When you start REAPER, MyDaw automatically applies themes, fonts, keymaps, and backs up your existing configuration.",
+    letsGo: "Let's go!",
+    selectPayloadBtn: "Select payload .zip...",
+    pickHeading: "Which type of REAPER installation would you like to set up?",
+    recommended: "Recommended",
+    portableTitle: "Portable REAPER installation",
+    portableDesc: "Self-contained folder isolated from your main REAPER setup.",
+    mainTitle: "Main REAPER installation",
+    mainDesc: "Installs directly into your system REAPER resource directory.",
+    mainMissingDesc: "Install official REAPER from reaper.fm first, then run REAPER after setup.",
+    browse: "Browse...",
+    pickReaperExe: "Select reaper*_x64-install.exe...",
+    macosPortableHint: "Tip: Copy REAPER.app into this folder (an empty reaper.ini will be created for Portable mode).",
+    statusPortableClean: "✓ Clean / Empty folder",
+    statusPortableNotEmpty: "✕ Folder is not empty",
+    statusPortableRoot: "✕ Root / system folder not allowed",
+    portableNotEmptyHint: "Installation is only allowed into a clean empty folder. Please choose an empty folder or create a subfolder.",
+    portableRootHint: "Installing into a drive root or system/user root folder is blocked. Choose a clean empty subfolder instead.",
+    useSubfolderPrefix: "Use clean subfolder: ",
+    statusMainDetected: "✓ REAPER detected",
+    statusMainMissing: "⚠ REAPER not found",
+    backupNoticeHtml: "Existing settings will be automatically backed up on REAPER startup (revert anytime via action <code>MyDaw: Restore Config Backup</code>).",
+    back: "Back",
+    continueBtn: "Continue",
+    installHeadingReady: "Review your installation summary and click Install",
+    installHeadingRunning: "Installing MyDaw offline package...",
+    installHeadingWarning: "Please close REAPER to continue",
+    installHeadingError: "Installation encountered an error",
+    phasePayload: "Verify offline payload",
+    phaseReaperCheck: "Check REAPER is closed",
+    phasePortableReaper: "Install Portable REAPER",
+    phasePlugin: "Install MyDaw extension",
+    phaseConfig: "Install config archive",
+    phaseFinalize: "Finalize setup",
+    summaryDestination: "Destination",
+    summaryFiles: "Files to install",
+    labelMode: "Type:",
+    labelFolder: "Folder:",
+    labelPackage: "Package:",
+    labelVersion: "Version:",
+    modePortable: "Portable REAPER installation",
+    modeMain: "Main REAPER installation",
+    installBtn: "Install",
+    installingBtn: "Installing...",
+    retry: "Retry",
+    reaperRunningTitle: "REAPER is currently running",
+    installFailedTitle: "Installation failed",
+    doneTitle: "MyDaw is ready!",
+    doneNote: "Click Start REAPER to launch your installation. On first launch, MyDaw will automatically apply themes & configuration, install user fonts, and restart REAPER.",
+    doneNoteNoExe: "MyDaw files are installed. Place REAPER into the target folder (or install REAPER from reaper.fm), then start REAPER so MyDaw automatically applies the configuration.",
+    startReaper: "Start REAPER",
+    openFolder: "Open Folder",
+    closeBtn: "Close",
+    footerLabel: "REAPER resource path:",
+    payloadMissingMsg: "No embedded offline payload found. Place payload.zip next to this binary or select one:",
+    payloadMismatchMsg: "Warning: Payload platform differs from this OS.",
+  },
+  ru: {
+    stepWelcome: "Старт",
+    stepReaper: "REAPER",
+    stepInstall: "Установка",
+    stepDone: "Готово",
+    subtitle: "Ableton-inspired workflow extension & configuration for REAPER",
+    welcomeStatus: "100% оффлайн-установка — интернет не требуется. После запуска REAPER MyDaw сам применит темы, шрифты, хоткеи и сделает бэкап существующего конфига.",
+    letsGo: "Let's go!",
+    selectPayloadBtn: "Выбрать payload .zip...",
+    pickHeading: "Выберите тип установки REAPER",
+    recommended: "Recommended",
+    portableTitle: "Portable REAPER installation",
+    portableDesc: "Изолированная портативная папка — не затрагивает ваш основной REAPER.",
+    mainTitle: "Main REAPER installation",
+    mainDesc: "Установка в системную папку ресурсов REAPER.",
+    mainMissingDesc: "Сначала установите официальный REAPER с reaper.fm, затем запустите его после установки MyDaw.",
+    browse: "Browse...",
+    pickReaperExe: "Указать reaper*_x64-install.exe...",
+    macosPortableHint: "Подсказка: перетащите REAPER.app в эту папку (пустой reaper.ini для Portable будет создан автоматически).",
+    statusPortableClean: "✓ Чистая / пустая папка",
+    statusPortableNotEmpty: "✕ Папка не пуста",
+    statusPortableRoot: "✕ Нельзя в корень / системную папку",
+    portableNotEmptyHint: "Установка разрешена только в чистую пустую папку. Выберите пустую папку или создайте подпапку.",
+    portableRootHint: "Установка в корень диска или системную папку запрещена. Выберите чистую пустую подпапку.",
+    useSubfolderPrefix: "Создать подпапку: ",
+    statusMainDetected: "✓ REAPER detected",
+    statusMainMissing: "⚠ REAPER not found",
+    backupNoticeHtml: "Существующие настройки будут автоматически сохранены в бэкап при запуске REAPER (откат через экшен <code>MyDaw: Restore Config Backup</code>).",
+    back: "Back",
+    continueBtn: "Continue",
+    installHeadingReady: "Проверьте параметры и нажмите Install",
+    installHeadingRunning: "Установка оффлайн-пакета MyDaw...",
+    installHeadingWarning: "Закройте REAPER для продолжения",
+    installHeadingError: "Ошибка установки",
+    phasePayload: "Проверка оффлайн-пакета",
+    phaseReaperCheck: "Проверка, что REAPER закрыт",
+    phasePortableReaper: "Установка Portable REAPER",
+    phasePlugin: "Копирование расширения MyDaw",
+    phaseConfig: "Копирование архива конфига",
+    phaseFinalize: "Завершение установки",
+    summaryDestination: "Назначение",
+    summaryFiles: "Устанавливаемые файлы",
+    labelMode: "Тип:",
+    labelFolder: "Папка:",
+    labelPackage: "Пакет:",
+    labelVersion: "Версия:",
+    modePortable: "Portable REAPER installation",
+    modeMain: "Main REAPER installation",
+    installBtn: "Install",
+    installingBtn: "Установка...",
+    retry: "Повторить",
+    reaperRunningTitle: "REAPER сейчас запущен",
+    installFailedTitle: "Ошибка установки",
+    doneTitle: "MyDaw is ready!",
+    doneNote: "Нажмите Start REAPER — при запуске расширение автоматически применит конфиг, установит шрифты и перезапустит REAPER.",
+    doneNoteNoExe: "Файлы MyDaw установлены. Поместите REAPER в выбранную папку (или установите официальный REAPER с reaper.fm) и запустите его — MyDaw сам применит конфиг.",
+    startReaper: "Start REAPER",
+    openFolder: "Open Folder",
+    closeBtn: "Close",
+    footerLabel: "REAPER resource path:",
+    payloadMissingMsg: "Встроенный payload не найден. Положите payload.zip рядом или выберите вручную:",
+    payloadMismatchMsg: "Внимание: платформа payload отличается от текущей ОС.",
+  }
+};
+
+const state = {
+  lang: "en",
+  step: 0,
+  mode: "portable",
+  env: null,
+  payload: null,
+  overridePayloadZip: null,
+  portableInspection: null,
+  reaperInstallerExe: null,
+  installing: false,
+  installSummary: null,
+};
+
+function t(key) {
+  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+}
+
+function postIpc(obj) {
+  if (window.ipc && typeof window.ipc.postMessage === "function") {
+    window.ipc.postMessage(JSON.stringify(obj));
+  }
+}
+
+function setLang(lang) {
+  state.lang = lang;
+  document.getElementById("lang-en").classList.toggle("active", lang === "en");
+  document.getElementById("lang-ru").classList.toggle("active", lang === "ru");
+  applyTranslations();
+  renderAll();
+}
+
+function applyTranslations() {
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let v = bytes;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return v.toFixed(i === 0 ? 0 : 1) + " " + units[i];
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => el.classList.remove("show"), 4200);
+}
+
+function canProceedFromStep2() {
+  if (!state.env) return false;
+  if (state.mode === "portable") {
+    return Boolean(state.portableInspection && state.portableInspection.is_clean_target);
+  }
+  return true;
+}
+
+function tryGoStep(idx) {
+  if (state.installing) return;
+  if (idx === 3 && !state.installSummary) return;
+  if (idx > 0 && state.payload && !state.payload.found) return;
+  if (idx >= 2 && !canProceedFromStep2()) return;
+  if (idx <= state.step || (idx === 1 && state.step === 0) || (idx === 2 && state.step === 1)) {
+    goStep(idx);
+  }
+}
+
+function goStep(idx) {
+  if (state.installing) return;
+  if (idx === 2 && !canProceedFromStep2()) {
+    showToast(t("portableNotEmptyHint"));
+    return;
+  }
+  state.step = idx;
+  if (idx === 2) {
+    resetInstallScreen();
+  }
+  renderAll();
+}
+
+function selectMode(mode) {
+  state.mode = mode;
+  renderStep2();
+  renderFooter();
+}
+
+function useSuggestedSubfolder() {
+  if (state.portableInspection && state.portableInspection.suggested_subfolder) {
+    state.mode = "portable";
+    postIpc({ cmd: "inspect_portable", path: state.portableInspection.suggested_subfolder });
+  }
+}
+
+function pickPortableFolder() {
+  state.mode = "portable";
+  const cur = state.portableInspection ? state.portableInspection.path : null;
+  postIpc({ cmd: "pick_portable_folder", current_path: cur });
+}
+
+function pickReaperInstaller() {
+  postIpc({ cmd: "pick_reaper_installer" });
+}
+
+function clearReaperInstaller() {
+  state.reaperInstallerExe = null;
+  renderStep2();
+}
+
+function pickPayloadZip() {
+  postIpc({ cmd: "pick_payload_zip" });
+}
+
+function getTargetDir() {
+  if (state.mode === "portable") {
+    return state.portableInspection ? state.portableInspection.path : (state.env ? state.env.default_portable_dir : "");
+  }
+  return state.env ? state.env.main_resource_dir : "";
+}
+
+function resetInstallScreen() {
+  const phases = ["payload", "reaper_check", "portable_reaper", "plugin", "config", "finalize"];
+  phases.forEach((p) => setPhaseUi(p, "todo", ""));
+  document.getElementById("install-preview-pane").style.display = "block";
+  document.getElementById("install-progress-pane").style.display = "none";
+  document.getElementById("install-running-pane").style.display = "none";
+  document.getElementById("install-error-pane").style.display = "none";
+  document.getElementById("install-heading").textContent = t("installHeadingReady");
+  const btn = document.getElementById("btn-start-install");
+  btn.disabled = !(state.payload && state.payload.found);
+  btn.textContent = t("installBtn");
+  document.getElementById("btn-install-back").disabled = false;
+  renderInstallPreview();
+}
+
+function setPhaseUi(phase, status, detail) {
+  const panel = document.querySelector(`.phase-panel[data-phase="${phase}"]`);
+  if (!panel) return;
+  panel.setAttribute("data-status", status);
+  const det = document.getElementById(`detail-${phase}`);
+  if (det) det.textContent = detail || "";
+  const icon = document.getElementById(`icon-${phase}`);
+  if (!icon) return;
+
+  if (status === "in_progress") {
+    icon.innerHTML = `<span class="spinner"></span>`;
+  } else if (status === "done") {
+    icon.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.8-5.2"/></svg>`;
+  } else if (status === "skipped") {
+    icon.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+  } else if (status === "error") {
+    icon.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
+  } else {
+    icon.innerHTML = "";
+  }
+}
+
+function startInstall() {
+  if (state.installing) return;
+  if (!state.payload || !state.payload.found) {
+    showToast("Offline payload not found.");
+    return;
+  }
+
+  state.installing = true;
+  state.installSummary = null;
+  const phases = ["payload", "reaper_check", "portable_reaper", "plugin", "config", "finalize"];
+  phases.forEach((p) => setPhaseUi(p, "todo", ""));
+
+  document.getElementById("install-preview-pane").style.display = "none";
+  document.getElementById("install-running-pane").style.display = "none";
+  document.getElementById("install-error-pane").style.display = "none";
+  document.getElementById("install-progress-pane").style.display = "flex";
+  document.getElementById("progress-fill").style.width = "3%";
+  document.getElementById("progress-pct").textContent = "3%";
+  document.getElementById("progress-message").textContent = t("installingBtn");
+  document.getElementById("install-heading").textContent = t("installHeadingRunning");
+
+  const btn = document.getElementById("btn-start-install");
+  btn.disabled = true;
+  btn.textContent = t("installingBtn");
+  document.getElementById("btn-install-back").disabled = true;
+
+  postIpc({
+    cmd: "start_install",
+    request: {
+      mode: state.mode,
+      target_dir: getTargetDir(),
+      reaper_installer_exe: state.mode === "portable" ? state.reaperInstallerExe : null,
+      override_payload_zip: state.overridePayloadZip,
+    },
+  });
+}
+
+function startReaper() {
+  if (state.installSummary && state.installSummary.launch_reaper_path) {
+    postIpc({ cmd: "start_reaper", path: state.installSummary.launch_reaper_path });
+  }
+}
+
+function openInstallFolder() {
+  const dir = state.installSummary ? state.installSummary.target_dir : getTargetDir();
+  if (dir) postIpc({ cmd: "open_folder", path: dir });
+}
+
+function closeApp() {
+  postIpc({ cmd: "close_app" });
+}
+
+function renderStepper() {
+  document.querySelectorAll(".step").forEach((el) => {
+    const idx = parseInt(el.getAttribute("data-step"), 10);
+    el.classList.toggle("active", idx === state.step);
+    el.classList.toggle("done", idx < state.step);
+    const canClick = !state.installing && idx < state.step && state.step < 3;
+    el.classList.toggle("clickable", canClick);
+  });
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`page-${i}`).classList.toggle("visible", i === state.step);
+  }
+}
+
+function renderStep1() {
+  const verBadge = document.getElementById("welcome-version-badge");
+  const platBadge = document.getElementById("welcome-platform-badge");
+  const alertEl = document.getElementById("welcome-payload-alert");
+  const alertText = document.getElementById("welcome-payload-alert-text");
+  const goBtn = document.getElementById("btn-lets-go");
+
+  if (!state.payload) return;
+
+  platBadge.textContent = state.payload.current_platform || "...";
+
+  if (state.payload.found && state.payload.meta) {
+    const ver = state.payload.meta.version;
+    const label = ver.toLowerCase().includes("offline")
+      ? ver
+      : (ver.startsWith("v") ? `${ver} Offline` : `v${ver} Offline`);
+    verBadge.textContent = label;
+    verBadge.className = "badge badge-primary";
+    goBtn.disabled = false;
+
+    if (state.payload.platform_mismatch) {
+      alertEl.style.display = "flex";
+      alertText.textContent = `${t("payloadMismatchMsg")} (${state.payload.meta.platform} vs ${state.payload.current_platform})`;
+    } else {
+      alertEl.style.display = "none";
+    }
+  } else {
+    verBadge.textContent = "No Payload";
+    verBadge.className = "badge badge-warning";
+    alertEl.style.display = "flex";
+    alertText.textContent = t("payloadMissingMsg");
+    goBtn.disabled = true;
+  }
+}
+
+function renderStep2() {
+  if (!state.env) return;
+
+  const cardPortable = document.getElementById("card-portable");
+  cardPortable.classList.toggle("selected", state.mode === "portable");
+  document.getElementById("card-main").classList.toggle("selected", state.mode === "main");
+
+  // Portable status & clean-folder validation
+  const insp = state.portableInspection;
+  const pBadge = document.getElementById("portable-status-badge");
+  const pPath = document.getElementById("portable-path-text");
+  const btnSuggested = document.getElementById("btn-use-suggested-sub");
+  const btnReaperExe = document.getElementById("btn-pick-reaper-exe");
+  const chipReaperExe = document.getElementById("reaper-exe-chip");
+  const nameReaperExe = document.getElementById("reaper-exe-name");
+  const macHint = document.getElementById("macos-portable-hint");
+  const errBanner = document.getElementById("portable-error-banner");
+  const errText = document.getElementById("portable-error-text");
+
+  const portableInvalid = Boolean(insp && !insp.is_clean_target);
+  cardPortable.classList.toggle("invalid", state.mode === "portable" && portableInvalid);
+
+  if (insp) {
+    pPath.textContent = insp.path;
+    pPath.title = insp.path;
+
+    if (insp.status === "empty_or_new" && insp.is_clean_target) {
+      pBadge.textContent = t("statusPortableClean");
+      pBadge.className = "badge badge-primary";
+      btnSuggested.style.display = "none";
+    } else if (insp.status === "unsafe_root") {
+      pBadge.textContent = t("statusPortableRoot");
+      pBadge.className = "badge badge-error";
+      if (insp.suggested_subfolder) {
+        const subName = insp.suggested_subfolder.split(/[\\/]/).pop();
+        btnSuggested.textContent = `${t("useSubfolderPrefix")}${subName}`;
+        btnSuggested.style.display = "inline-flex";
+      } else {
+        btnSuggested.style.display = "none";
+      }
+    } else {
+      pBadge.textContent = t("statusPortableNotEmpty");
+      pBadge.className = "badge badge-error";
+      if (insp.suggested_subfolder) {
+        const subName = insp.suggested_subfolder.split(/[\\/]/).pop();
+        btnSuggested.textContent = `${t("useSubfolderPrefix")}${subName}`;
+        btnSuggested.style.display = "inline-flex";
+      } else {
+        btnSuggested.style.display = "none";
+      }
+    }
+
+    const isClean = insp.is_clean_target;
+    if (state.env.is_windows && isClean) {
+      btnReaperExe.style.display = "inline-flex";
+      if (state.reaperInstallerExe) {
+        const base = state.reaperInstallerExe.split(/[\\/]/).pop();
+        nameReaperExe.textContent = base;
+        chipReaperExe.style.display = "inline-flex";
+      } else {
+        chipReaperExe.style.display = "none";
+      }
+    } else {
+      btnReaperExe.style.display = "none";
+      chipReaperExe.style.display = "none";
+    }
+
+    macHint.style.display = (state.env.is_macos && isClean) ? "block" : "none";
+  }
+
+  // Hide legacy quick-picks container
+  const qpWrap = document.getElementById("portable-quick-picks");
+  if (qpWrap) qpWrap.style.display = "none";
+
+  // Main REAPER status
+  const mBadge = document.getElementById("main-status-badge");
+  const mDesc = document.getElementById("main-desc");
+  const mPath = document.getElementById("main-path-text");
+  mPath.textContent = state.env.main_resource_dir;
+  mPath.title = state.env.main_resource_dir;
+
+  if (state.env.main_reaper_detected) {
+    mBadge.textContent = t("statusMainDetected");
+    mBadge.className = "badge badge-primary";
+    mDesc.textContent = t("mainDesc");
+  } else {
+    mBadge.textContent = t("statusMainMissing");
+    mBadge.className = "badge badge-warning";
+    mDesc.textContent = t("mainMissingDesc");
+  }
+
+  // Error banner for non-empty / root portable folder vs existing config backup banner for Main
+  const banner = document.getElementById("backup-banner");
+  if (state.mode === "portable" && portableInvalid) {
+    errBanner.style.display = "flex";
+    errText.textContent = insp.status === "unsafe_root"
+      ? t("portableRootHint")
+      : t("portableNotEmptyHint");
+    banner.style.display = "none";
+  } else {
+    errBanner.style.display = "none";
+    const hasExisting = state.mode === "main" && Boolean(state.env.main_has_existing_config);
+    if (hasExisting) {
+      banner.style.display = "flex";
+      document.getElementById("backup-banner-text").innerHTML = t("backupNoticeHtml");
+    } else {
+      banner.style.display = "none";
+    }
+  }
+
+  // Disable Continue until valid target is chosen
+  const continueBtn = document.getElementById("btn-to-install");
+  if (continueBtn) {
+    continueBtn.disabled = !canProceedFromStep2();
+  }
+}
+
+function renderInstallPreview() {
+  document.getElementById("prev-mode").textContent =
+    state.mode === "portable" ? t("modePortable") : t("modeMain");
+  document.getElementById("prev-dir").textContent = getTargetDir();
+
+  const filesEl = document.getElementById("prev-files");
+  filesEl.innerHTML = "";
+
+  if (state.payload && state.payload.found && state.payload.meta) {
+    const m = state.payload.meta;
+    document.getElementById("prev-pkg").textContent = `${m.version} (${m.platform})`;
+
+    const items = [];
+    if (state.mode === "portable" && state.reaperInstallerExe) {
+      const base = state.reaperInstallerExe.split(/[\\/]/).pop();
+      items.push({ name: `${base} (/S /PORTABLE)`, size: "REAPER" });
+    }
+    items.push({ name: `UserPlugins/${m.plugin_file}`, size: formatBytes(state.payload.plugin_size) });
+    items.push({ name: `Data/MyDaw/${m.config_zip}`, size: formatBytes(state.payload.config_size) });
+
+    items.forEach((it) => {
+      const li = document.createElement("li");
+      li.className = "file-item";
+      li.innerHTML = `<span>${escapeHtml(it.name)}</span><span class="file-size">${escapeHtml(it.size)}</span>`;
+      filesEl.appendChild(li);
+    });
+  }
+}
+
+function renderStep4() {
+  const s = state.installSummary;
+  if (!s) return;
+  document.getElementById("done-version").textContent = `${s.version} (${s.platform})`;
+  document.getElementById("done-dir").textContent = s.target_dir;
+
+  const startBtn = document.getElementById("btn-start-reaper");
+  const noteEl = document.getElementById("done-note");
+  if (s.launch_reaper_path) {
+    startBtn.disabled = false;
+    startBtn.title = s.launch_reaper_path;
+    noteEl.textContent = t("doneNote");
+  } else {
+    startBtn.disabled = true;
+    startBtn.title = "";
+    noteEl.textContent = t("doneNoteNoExe");
+  }
+}
+
+function renderFooter() {
+  const footer = document.getElementById("footer-bar");
+  const show = state.step === 1 || state.step === 2;
+  footer.classList.toggle("hidden", !show);
+  if (!show || !state.env) return;
+
+  const dir = getTargetDir();
+  document.getElementById("footer-path").textContent = dir;
+  document.getElementById("footer-path").title = dir;
+
+  const iconEl = document.getElementById("footer-mode-icon");
+  if (state.mode === "portable") {
+    iconEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`;
+  } else {
+    iconEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`;
+  }
+
+  const isNew = state.mode === "portable"
+    ? Boolean(state.portableInspection && state.portableInspection.status === "empty_or_new")
+    : !state.env.main_reaper_detected;
+  document.getElementById("footer-new-badge").style.display = isNew ? "inline-flex" : "none";
+}
+
+function renderAll() {
+  renderStepper();
+  renderStep1();
+  renderStep2();
+  if (state.step === 2 && !state.installing) renderInstallPreview();
+  if (state.step === 3) renderStep4();
+  renderFooter();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+window.__onBackendEvent = function (msg) {
+  if (!msg || !msg.type) return;
+
+  switch (msg.type) {
+    case "init_data":
+      state.payload = msg.payload;
+      state.env = msg.env;
+      state.portableInspection = msg.portable_inspection;
+      if (msg.env && msg.env.detected_reaper_installer) {
+        state.reaperInstallerExe = msg.env.detected_reaper_installer;
+      }
+      renderAll();
+      break;
+
+    case "portable_inspected":
+      state.portableInspection = msg.inspection;
+      renderStep2();
+      renderFooter();
+      break;
+
+    case "reaper_installer_picked":
+      state.reaperInstallerExe = msg.path;
+      renderStep2();
+      break;
+
+    case "payload_updated":
+      state.payload = msg.payload;
+      if (msg.override_path) {
+        state.overridePayloadZip = msg.override_path;
+      }
+      if (!msg.payload.found && msg.payload.error) {
+        showToast(msg.payload.error);
+      }
+      renderAll();
+      break;
+
+    case "install_event":
+      handleInstallEvent(msg.event);
+      break;
+
+    case "error_toast":
+      showToast(msg.message || "Error");
+      break;
+  }
+};
+
+function handleInstallEvent(ev) {
+  if (!ev || !ev.kind) return;
+  switch (ev.kind) {
+    case "phase_update":
+      setPhaseUi(ev.phase, ev.status, ev.detail);
+      break;
+
+    case "progress":
+      document.getElementById("progress-fill").style.width = `${ev.percent}%`;
+      document.getElementById("progress-pct").textContent = `${ev.percent}%`;
+      document.getElementById("progress-message").textContent = ev.message;
+      break;
+
+    case "reaper_running":
+      state.installing = false;
+      document.getElementById("install-progress-pane").style.display = "none";
+      document.getElementById("install-running-pane").style.display = "flex";
+      document.getElementById("reaper-running-msg").textContent = ev.message;
+      document.getElementById("install-heading").textContent = t("installHeadingWarning");
+      document.getElementById("btn-install-back").disabled = false;
+      document.getElementById("btn-start-install").disabled = false;
+      document.getElementById("btn-start-install").textContent = t("retry");
+      break;
+
+    case "failed":
+      state.installing = false;
+      document.getElementById("install-progress-pane").style.display = "none";
+      document.getElementById("install-error-pane").style.display = "flex";
+      document.getElementById("install-error-msg").textContent = ev.message;
+      document.getElementById("install-heading").textContent = t("installHeadingError");
+      document.getElementById("btn-install-back").disabled = false;
+      document.getElementById("btn-start-install").disabled = false;
+      document.getElementById("btn-start-install").textContent = t("retry");
+      break;
+
+    case "completed":
+      state.installing = false;
+      state.installSummary = ev.summary;
+      setTimeout(() => {
+        state.step = 3;
+        renderAll();
+      }, 280);
+      break;
+  }
+}
+
+applyTranslations();
+window.addEventListener("DOMContentLoaded", () => {
+  postIpc({ cmd: "init" });
+});
+</script>
+</body>
+</html>
