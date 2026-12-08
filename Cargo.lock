@@ -1542,7 +1542,7 @@ dependencies = [
 
 [[package]]
 name = "mydaw-offline-installer"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "rfd",
  "serde",

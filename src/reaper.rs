@@ -327,31 +327,126 @@ pub fn detect_main_reaper_binary() -> Option<PathBuf> {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn macos_enclosing_bundle_parent(exe_path: &Path) -> Option<PathBuf> {
+    // Inside `<dir>/MyDaw Offline Installer.app/Contents/MacOS/mydaw-offline-installer`
+    // walk up to `<dir>` so sidecar `reaper*.dmg` next to the `.app` is found.
+    let mut cur = exe_path.parent();
+    for _ in 0..5 {
+        let p = cur?;
+        if p.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("app"))
+            .unwrap_or(false)
+        {
+            return p.parent().map(|pp| pp.to_path_buf());
+        }
+        cur = p.parent();
+    }
+    None
+}
+
 pub fn detect_sidecar_reaper_installer(exe_path: &Path) -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
-        let dir = exe_path.parent()?;
-        let entries = std::fs::read_dir(dir).ok()?;
-        let mut matches: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                if !p.is_file() {
-                    return false;
-                }
-                let name = p
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_lowercase())
-                    .unwrap_or_default();
-                name.starts_with("reaper")
-                    && name.contains("install")
-                    && name.ends_with(".exe")
-            })
-            .collect();
-        matches.sort();
-        matches.pop()
+        let mut search_dirs = Vec::new();
+        if let Some(dir) = exe_path.parent() {
+            search_dirs.push(dir.to_path_buf());
+        }
+        let downloads = user_home_dir().join("Downloads");
+        if downloads.is_dir() && !search_dirs.contains(&downloads) {
+            search_dirs.push(downloads);
+        }
+
+        for dir in search_dirs {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            let mut matches: Vec<PathBuf> = entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    if !p.is_file() {
+                        return false;
+                    }
+                    let name = p
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    name.starts_with("reaper")
+                        && name.contains("install")
+                        && name.ends_with(".exe")
+                })
+                .collect();
+            matches.sort();
+            if let Some(found) = matches.pop() {
+                return Some(found);
+            }
+        }
+        None
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut search_dirs = Vec::new();
+        if let Some(app_parent) = macos_enclosing_bundle_parent(exe_path) {
+            search_dirs.push(app_parent);
+        }
+        if let Some(dir) = exe_path.parent() {
+            let p = dir.to_path_buf();
+            if !search_dirs.contains(&p) {
+                search_dirs.push(p);
+            }
+        }
+        let downloads = user_home_dir().join("Downloads");
+        if downloads.is_dir() && !search_dirs.contains(&downloads) {
+            search_dirs.push(downloads);
+        }
+
+        for dir in search_dirs {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            let mut matches: Vec<PathBuf> = entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    if !p.is_file() {
+                        return false;
+                    }
+                    let name = p
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    name.starts_with("reaper") && name.ends_with(".dmg")
+                })
+                .collect();
+            matches.sort_by(|a, b| {
+                let score = |p: &Path| -> u8 {
+                    let n = p
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    if n.contains("universal") {
+                        3
+                    } else if cfg!(target_arch = "aarch64") && n.contains("arm64") {
+                        2
+                    } else if cfg!(target_arch = "x86_64") && (n.contains("x86_64") || n.contains("x64")) {
+                        2
+                    } else {
+                        1
+                    }
+                };
+                score(a)
+                    .cmp(&score(b))
+                    .then_with(|| a.file_name().cmp(&b.file_name()))
+            });
+            if let Some(found) = matches.pop() {
+                return Some(found);
+            }
+        }
+        None
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         let _ = exe_path;
         None
@@ -416,7 +511,10 @@ pub fn is_reaper_running() -> bool {
     }
 }
 
-/// Runs the official Windows REAPER NSIS installer silently into a Portable directory.
+/// Installs Portable REAPER into `target_dir`:
+/// - Windows: runs the official NSIS `.exe` installer silently (`/S /PORTABLE /D=<target_dir>`).
+/// - macOS: mounts official `reaper*.dmg` (accepting EULA headlessly) or copies a selected `REAPER.app`
+///   into `<target_dir>/REAPER.app` via `ditto` and clears quarantine.
 pub fn run_silent_portable_reaper_install(
     installer_exe: &Path,
     target_dir: &Path,
@@ -452,10 +550,183 @@ pub fn run_silent_portable_reaper_install(
         }
         Ok(())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        if !installer_exe.exists() {
+            return Err(format!(
+                "REAPER installer not found: {}",
+                installer_exe.display()
+            ));
+        }
+        std::fs::create_dir_all(target_dir).map_err(|e| {
+            format!(
+                "Failed to create target folder {}: {e}",
+                target_dir.display()
+            )
+        })?;
+
+        let dest_app = target_dir.join("REAPER.app");
+
+        let copy_app_bundle = |src_app: &Path| -> Result<(), String> {
+            if dest_app.exists() {
+                let _ = std::fs::remove_dir_all(&dest_app);
+            }
+            let out = Command::new("/usr/bin/ditto")
+                .arg(src_app)
+                .arg(&dest_app)
+                .output()
+                .map_err(|e| format!("Failed to run ditto to copy REAPER.app: {e}"))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                return Err(format!("Failed to copy REAPER.app ({}): {stderr}", out.status));
+            }
+            let _ = Command::new("/usr/bin/xattr")
+                .args(["-dr", "com.apple.quarantine"])
+                .arg(&dest_app)
+                .output();
+            Ok(())
+        };
+
+        let ext_lower = installer_exe
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_lowercase())
+            .unwrap_or_default();
+
+        if ext_lower == "app" && installer_exe.is_dir() {
+            return copy_app_bundle(installer_exe);
+        }
+
+        if ext_lower != "dmg" {
+            return Err(format!(
+                "Unsupported macOS REAPER installer: {} (expected .dmg or REAPER.app)",
+                installer_exe.display()
+            ));
+        }
+
+        struct DmgCleanupGuard {
+            mount_dir: PathBuf,
+            work_dir: PathBuf,
+            mounted: bool,
+        }
+        impl Drop for DmgCleanupGuard {
+            fn drop(&mut self) {
+                if self.mounted {
+                    let _ = Command::new("/usr/bin/hdiutil")
+                        .args(["detach", "-quiet", "-force"])
+                        .arg(&self.mount_dir)
+                        .output();
+                }
+                let _ = std::fs::remove_dir_all(&self.work_dir);
+            }
+        }
+
+        let work_dir = std::env::temp_dir().join(format!(
+            "mydaw_reaper_dmg_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&work_dir);
+        let mount_dir = work_dir.join("mnt");
+        std::fs::create_dir_all(&mount_dir)
+            .map_err(|e| format!("Failed to create temporary DMG mount folder: {e}"))?;
+
+        let mut guard = DmgCleanupGuard {
+            mount_dir: mount_dir.clone(),
+            work_dir: work_dir.clone(),
+            mounted: false,
+        };
+
+        // 1. Primary attempt: mount DMG headlessly while auto-accepting Cockos SLA EULA.
+        let attach_out = Command::new("/bin/sh")
+            .args([
+                "-c",
+                "yes | PAGER=cat /usr/bin/hdiutil attach -nobrowse -readonly -noverify -mountpoint \"$1\" \"$2\"",
+                "mydaw-dmg",
+            ])
+            .arg(&mount_dir)
+            .arg(installer_exe)
+            .output()
+            .map_err(|e| format!("Failed to launch hdiutil attach: {e}"))?;
+
+        if attach_out.status.success() {
+            guard.mounted = true;
+        } else {
+            // 2. Fallback: convert SLA-wrapped DMG to plain UDTO .cdr image, then attach cleanly.
+            let cdr_base = work_dir.join("reaper_converted");
+            let conv_out = Command::new("/usr/bin/hdiutil")
+                .args(["convert", "-quiet", "-format", "UDTO", "-o"])
+                .arg(&cdr_base)
+                .arg(installer_exe)
+                .output()
+                .map_err(|e| format!("Failed to run hdiutil convert: {e}"))?;
+            if !conv_out.status.success() {
+                let err1 = String::from_utf8_lossy(&attach_out.stderr);
+                let err2 = String::from_utf8_lossy(&conv_out.stderr);
+                return Err(format!(
+                    "Failed to mount REAPER DMG: {err1} {err2}"
+                ));
+            }
+            let cdr_path = work_dir.join("reaper_converted.cdr");
+            let attach2 = Command::new("/usr/bin/hdiutil")
+                .args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"])
+                .arg(&mount_dir)
+                .arg(&cdr_path)
+                .output()
+                .map_err(|e| format!("Failed to attach converted REAPER image: {e}"))?;
+            if !attach2.status.success() {
+                let err2 = String::from_utf8_lossy(&attach2.stderr);
+                return Err(format!("Failed to attach converted REAPER image: {err2}"));
+            }
+            guard.mounted = true;
+        }
+
+        // Locate REAPER.app inside mounted volume (root or 1 subdirectory deep).
+        let find_reaper_app = |root: &Path| -> Option<PathBuf> {
+            let candidates = ["REAPER.app", "REAPER64.app", "REAPER-ARM64.app"];
+            for name in candidates {
+                let p = root.join(name);
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+            if let Ok(entries) = std::fs::read_dir(root) {
+                for ent in entries.flatten() {
+                    let p = ent.path();
+                    if !p.is_dir() {
+                        continue;
+                    }
+                    let fname = p
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    if fname.starts_with("reaper") && fname.ends_with(".app") {
+                        return Some(p);
+                    }
+                    for name in candidates {
+                        let nested = p.join(name);
+                        if nested.is_dir() {
+                            return Some(nested);
+                        }
+                    }
+                }
+            }
+            None
+        };
+
+        let src_app = find_reaper_app(&mount_dir).ok_or_else(|| {
+            format!(
+                "Could not find REAPER.app inside {}",
+                installer_exe.display()
+            )
+        })?;
+
+        copy_app_bundle(&src_app)?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         let _ = (installer_exe, target_dir);
-        Err("Silent REAPER installer execution is only supported on Windows.".to_string())
+        Err("Portable REAPER installation is only supported on Windows and macOS.".to_string())
     }
 }
 

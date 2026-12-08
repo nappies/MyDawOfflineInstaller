@@ -61,32 +61,6 @@
     padding: 16px 28px 10px 28px;
   }
 
-  .lang-switch {
-    position: absolute;
-    top: 12px;
-    right: 16px;
-    display: inline-flex;
-    background: var(--base-300);
-    border: 1px solid var(--border-subtle);
-    border-radius: 6px;
-    overflow: hidden;
-    z-index: 10;
-  }
-  .lang-switch button {
-    border: none;
-    background: transparent;
-    color: var(--base-muted);
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-  }
-  .lang-switch button.active {
-    background: var(--base-200-hover);
-    color: var(--primary);
-  }
-
   .stepper {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -1036,10 +1010,6 @@
 <div class="app">
   <!-- Header & Stepper -->
   <header class="header">
-    <div class="lang-switch" title="Language">
-      <button id="lang-en" class="active" onclick="setLang('en')">EN</button>
-      <button id="lang-ru" onclick="setLang('ru')">RU</button>
-    </div>
     <ol class="stepper" id="stepper">
       <li class="step active" data-step="0" onclick="tryGoStep(0)">
         <div class="step-circle">1</div>
@@ -1417,7 +1387,8 @@ const I18N = {
     mainMissingDesc: "Install official REAPER from reaper.fm first, then run REAPER after setup.",
     browse: "Browse...",
     pickReaperExe: "Select reaper*_x64-install.exe...",
-    macosPortableHint: "Tip: Copy REAPER.app into this folder (an empty reaper.ini will be created for Portable mode).",
+    pickReaperMac: "Select reaper*.dmg / REAPER.app...",
+    macosPortableHint: "Tip: Select official reaper*.dmg or REAPER.app above (or copy REAPER.app into this folder manually).",
     statusPortableClean: "✓ Clean / Empty folder",
     statusPortableNotEmpty: "✕ Folder is not empty",
     statusPortableRoot: "✕ Root / system folder not allowed",
@@ -1461,69 +1432,6 @@ const I18N = {
     footerLabel: "REAPER resource path:",
     payloadMissingMsg: "No embedded offline payload found. Place payload.zip next to this binary or select one:",
     payloadMismatchMsg: "Warning: Payload platform differs from this OS.",
-  },
-  ru: {
-    stepWelcome: "Старт",
-    stepReaper: "REAPER",
-    stepInstall: "Установка",
-    stepDone: "Готово",
-    subtitle: "Ableton-inspired workflow extension & configuration for REAPER",
-    welcomeStatus: "100% оффлайн-установка — интернет не требуется. После запуска REAPER MyDaw сам применит темы, шрифты, хоткеи и сделает бэкап существующего конфига.",
-    letsGo: "Let's go!",
-    selectPayloadBtn: "Выбрать payload .zip...",
-    pickHeading: "Выберите тип установки REAPER",
-    recommended: "Recommended",
-    portableTitle: "Portable REAPER installation",
-    portableDesc: "Изолированная портативная папка — не затрагивает ваш основной REAPER.",
-    mainTitle: "Main REAPER installation",
-    mainDesc: "Установка в системную папку ресурсов REAPER.",
-    mainMissingDesc: "Сначала установите официальный REAPER с reaper.fm, затем запустите его после установки MyDaw.",
-    browse: "Browse...",
-    pickReaperExe: "Указать reaper*_x64-install.exe...",
-    macosPortableHint: "Подсказка: перетащите REAPER.app в эту папку (пустой reaper.ini для Portable будет создан автоматически).",
-    statusPortableClean: "✓ Чистая / пустая папка",
-    statusPortableNotEmpty: "✕ Папка не пуста",
-    statusPortableRoot: "✕ Нельзя в корень / системную папку",
-    portableNotEmptyHint: "Установка разрешена только в чистую пустую папку. Выберите пустую папку или создайте подпапку.",
-    portableRootHint: "Установка в корень диска или системную папку запрещена. Выберите чистую пустую подпапку.",
-    useSubfolderPrefix: "Создать подпапку: ",
-    statusMainDetected: "✓ REAPER detected",
-    statusMainMissing: "⚠ REAPER not found",
-    backupNoticeHtml: "Существующие настройки будут автоматически сохранены в бэкап при запуске REAPER (откат через экшен <code>MyDaw: Restore Config Backup</code>).",
-    back: "Back",
-    continueBtn: "Continue",
-    installHeadingReady: "Проверьте параметры и нажмите Install",
-    installHeadingRunning: "Установка оффлайн-пакета MyDaw...",
-    installHeadingWarning: "Закройте REAPER для продолжения",
-    installHeadingError: "Ошибка установки",
-    phasePayload: "Проверка оффлайн-пакета",
-    phaseReaperCheck: "Проверка, что REAPER закрыт",
-    phasePortableReaper: "Установка Portable REAPER",
-    phasePlugin: "Копирование расширения MyDaw",
-    phaseConfig: "Копирование архива конфига",
-    phaseFinalize: "Завершение установки",
-    summaryDestination: "Назначение",
-    summaryFiles: "Устанавливаемые файлы",
-    labelMode: "Тип:",
-    labelFolder: "Папка:",
-    labelPackage: "Пакет:",
-    labelVersion: "Версия:",
-    modePortable: "Portable REAPER installation",
-    modeMain: "Main REAPER installation",
-    installBtn: "Install",
-    installingBtn: "Установка...",
-    retry: "Повторить",
-    reaperRunningTitle: "REAPER сейчас запущен",
-    installFailedTitle: "Ошибка установки",
-    doneTitle: "MyDaw is ready!",
-    doneNote: "Нажмите Start REAPER — при запуске расширение автоматически применит конфиг, установит шрифты и перезапустит REAPER.",
-    doneNoteNoExe: "Файлы MyDaw установлены. Поместите REAPER в выбранную папку (или установите официальный REAPER с reaper.fm) и запустите его — MyDaw сам применит конфиг.",
-    startReaper: "Start REAPER",
-    openFolder: "Open Folder",
-    closeBtn: "Close",
-    footerLabel: "REAPER resource path:",
-    payloadMissingMsg: "Встроенный payload не найден. Положите payload.zip рядом или выберите вручную:",
-    payloadMismatchMsg: "Внимание: платформа payload отличается от текущей ОС.",
   }
 };
 
@@ -1541,21 +1449,13 @@ const state = {
 };
 
 function t(key) {
-  return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+  return I18N.en[key] || key;
 }
 
 function postIpc(obj) {
   if (window.ipc && typeof window.ipc.postMessage === "function") {
     window.ipc.postMessage(JSON.stringify(obj));
   }
-}
-
-function setLang(lang) {
-  state.lang = lang;
-  document.getElementById("lang-en").classList.toggle("active", lang === "en");
-  document.getElementById("lang-ru").classList.toggle("active", lang === "ru");
-  applyTranslations();
-  renderAll();
 }
 
 function applyTranslations() {
@@ -1845,7 +1745,8 @@ function renderStep2() {
     }
 
     const isClean = insp.is_clean_target;
-    if (state.env.is_windows && isClean) {
+    if ((state.env.is_windows || state.env.is_macos) && isClean) {
+      btnReaperExe.textContent = state.env.is_macos ? t("pickReaperMac") : t("pickReaperExe");
       btnReaperExe.style.display = "inline-flex";
       if (state.reaperInstallerExe) {
         const base = state.reaperInstallerExe.split(/[\\/]/).pop();
@@ -1859,7 +1760,7 @@ function renderStep2() {
       chipReaperExe.style.display = "none";
     }
 
-    macHint.style.display = (state.env.is_macos && isClean) ? "block" : "none";
+    macHint.style.display = (state.env.is_macos && isClean && !state.reaperInstallerExe) ? "block" : "none";
   }
 
   // Hide legacy quick-picks container

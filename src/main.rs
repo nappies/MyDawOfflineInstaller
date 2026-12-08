@@ -211,6 +211,12 @@ fn main() {
                         }
                     }
                     FrontendCommand::PickReaperInstaller => {
+                        #[cfg(target_os = "macos")]
+                        let dialog = rfd::FileDialog::new()
+                            .set_parent(&window)
+                            .set_title("Select official REAPER macOS installer (.dmg or REAPER.app)")
+                            .add_filter("REAPER Installer (*.dmg, *.app)", &["dmg", "app"]);
+                        #[cfg(not(target_os = "macos"))]
                         let dialog = rfd::FileDialog::new()
                             .set_parent(&window)
                             .set_title("Select official REAPER Windows installer")

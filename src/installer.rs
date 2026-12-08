@@ -270,7 +270,7 @@ pub fn run_installation<F: FnMut(InstallEvent)>(
         message: "Ready to install files...".to_string(),
     });
 
-    // Phase 3: Optional silent Portable REAPER install (Windows)
+    // Phase 3: Optional silent Portable REAPER install (Windows .exe / macOS .dmg or .app)
     let reaper_installer = req
         .reaper_installer_exe
         .as_deref()
@@ -283,7 +283,7 @@ pub fn run_installation<F: FnMut(InstallEvent)>(
             phase: "portable_reaper".to_string(),
             status: PhaseStatus::InProgress,
             detail: format!(
-                "Running {} silently...",
+                "Installing from {}...",
                 installer_exe
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -292,7 +292,7 @@ pub fn run_installation<F: FnMut(InstallEvent)>(
         });
         emit(InstallEvent::Progress {
             percent: 32,
-            message: "Installing Portable REAPER (silent mode)...".to_string(),
+            message: "Installing Portable REAPER...".to_string(),
         });
 
         if let Err(e) = run_silent_portable_reaper_install(installer_exe, &target_dir) {
