@@ -31,7 +31,7 @@ jobs:
             platform_id: win64
             artifact_name: mydaw-offline-stub-win64
             macos_min_version: ''
-          - os: macos-latest
+          - os: macos-14
             target: aarch64-apple-darwin
             platform_id: macos_arm64
             artifact_name: mydaw-offline-stub-macos-arm64
