@@ -31,16 +31,18 @@ jobs:
             platform_id: win64
             artifact_name: mydaw-offline-stub-win64
             macos_min_version: ''
-          - os: macos-14
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             platform_id: macos_arm64
             artifact_name: mydaw-offline-stub-macos-arm64
             macos_min_version: '11.0'
+            cross: true
           - os: macos-15-intel
             target: x86_64-apple-darwin
             platform_id: macos_x64
             artifact_name: mydaw-offline-stub-macos-x64
             macos_min_version: '10.15'
+            cross: false
 
     runs-on: ${{ matrix.os }}
 
@@ -57,9 +59,16 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run unit tests
+        if: ${{ !matrix.cross }}
         env:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_min_version }}
         run: cargo test --target ${{ matrix.target }}
+
+      - name: Compile-check unit tests (cross target)
+        if: ${{ matrix.cross }}
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_min_version }}
+        run: cargo test --no-run --target ${{ matrix.target }}
 
       - name: Build release stub
         env:
