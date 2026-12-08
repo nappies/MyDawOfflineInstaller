@@ -1,6 +1,6 @@
 [package]
 name = "mydaw-offline-installer"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Cross-platform offline installer for MyDaw REAPER extension & configuration"
 

@@ -30,14 +30,17 @@ jobs:
             target: x86_64-pc-windows-msvc
             platform_id: win64
             artifact_name: mydaw-offline-stub-win64
+            macos_min_version: ''
           - os: macos-latest
             target: aarch64-apple-darwin
             platform_id: macos_arm64
             artifact_name: mydaw-offline-stub-macos-arm64
+            macos_min_version: '11.0'
           - os: macos-15-intel
             target: x86_64-apple-darwin
             platform_id: macos_x64
             artifact_name: mydaw-offline-stub-macos-x64
+            macos_min_version: '10.15'
 
     runs-on: ${{ matrix.os }}
 
@@ -54,9 +57,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run unit tests
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_min_version }}
         run: cargo test --target ${{ matrix.target }}
 
       - name: Build release stub
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_min_version }}
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Package Windows stub
@@ -71,11 +78,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          BIN="target/${{ matrix.target }}/release/mydaw-offline-installer"
+          echo "=== Mach-O minos check ==="
+          otool -l "$BIN" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
+
           APP="dist/MyDaw Offline Installer.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp "target/${{ matrix.target }}/release/mydaw-offline-installer" "$APP/Contents/MacOS/mydaw-offline-installer"
+          cp "$BIN" "$APP/Contents/MacOS/mydaw-offline-installer"
           chmod +x "$APP/Contents/MacOS/mydaw-offline-installer"
           cp "assets/macos/Info.plist" "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion ${{ matrix.macos_min_version }}" "$APP/Contents/Info.plist"
 
           # Build native macOS .icns from assets/icon.png
           if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
