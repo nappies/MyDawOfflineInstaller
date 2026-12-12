@@ -79,8 +79,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $exe = "target/${{ matrix.target }}/release/mydaw-offline-installer.exe"
+          $dumpbin = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if ($dumpbin) {
+            $deps = & $dumpbin /dependents $exe | Out-String
+            Write-Output $deps
+            if ($deps -match "VCRUNTIME140") {
+              throw "ERROR: Windows stub dynamically links VCRUNTIME140.dll (+crt-static missing)!"
+            }
+          }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/mydaw-offline-installer.exe" "dist/mydaw-offline-stub-win64.exe"
+          Copy-Item $exe "dist/mydaw-offline-stub-win64.exe"
 
       - name: Package macOS .app bundle
         if: runner.os == 'macOS'
